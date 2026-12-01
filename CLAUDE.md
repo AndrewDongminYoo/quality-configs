@@ -32,6 +32,9 @@ A linter or runtime version appears in four independent places, and all four mus
 Bumping the plugin alone fails the script; changing the script alone produces a vacuous pass.
 Moving the Python pin without the fourth location produces neither, because the bundled runtime keeps resolving the version it declares and the mismatch surfaces only in a consumer that dropped `trunk-io/plugins`.
 `cli.version` has the same shape across the four profiles and `.trunk/trunk.yaml`, and must stay compatible with `required_trunk_version` in `plugin.yaml`.
+Two more pins follow the same rule.
+The pinact version and checksums in `scripts/install-pinact.sh` match the `pinact` pin, so CI runs the release consumers run.
+The `trunk-io/plugins` `ref` that `scripts/test-plugin.sh` writes into each consumer matches the one in `.trunk/trunk.yaml`.
 
 ## Every New Linter Needs a Canary Pair
 

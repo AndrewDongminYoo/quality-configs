@@ -62,11 +62,45 @@ case "${PINACT_STUB_MODE:-bump}" in
     ;;
   current) ;;
   bump-all)
-    # Same rewrite as bump, applied to every workflow file in the copy.
+    # Same rewrite as bump, applied to every workflow file in the copy. It
+    # writes through a symlink, as real pinact does, so a copy that kept a link
+    # would edit the link's target.
     for f in .github/workflows/*.yml; do
-      sed -i.bak 's|pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10|pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0|' "$f"
-      rm -f "$f.bak"
+      rewritten=$(sed 's|pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10|pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0|' "$f")
+      printf '%s\n' "$rewritten" >"$f"
     done
+    ;;
+  align)
+    # What pinact does to aligned.yml: lines 2 and 4 become identical to the
+    # current pin on line 3.
+    printf '%s\n' "steps:" \
+      "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+      "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+      "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+      >.github/workflows/aligned.yml
+    ;;
+  same-release)
+    # Pinning without a newer release: a tag already at the latest release, a
+    # floating major tag, and a bare SHA that only gains its version comment.
+    printf '%s\n' "steps:" \
+      "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+      "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+      "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+      >.github/workflows/same.yml
+    ;;
+  series)
+    # A SHA whose comment names only the major release moves to a newer
+    # release in that series.
+    printf '%s\n' "steps:" \
+      "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+      >.github/workflows/series.yml
+    ;;
+  quoted)
+    # pinact 4.0.0 keeps the quotes of a quoted `uses:` value when it pins it.
+    printf '%s\n' "steps:" \
+      "  - uses: \"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\" # v7.0.1" \
+      "  - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1" \
+      >.github/workflows/quoted.yml
     ;;
   nested)
     sed -i.bak 's|actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0|actions/setup-node@0000000000000000000000000000000000000000 # v7.1.0|' actions/setup/action.yml
@@ -120,8 +154,10 @@ fi
 #     in the copy and the link's real target stays untouched.
 mkdir -p "$fixture/shared"
 cp "$test_root/ci.yml.orig" "$fixture/shared/linked.yml"
-ln -s ../../shared/linked.yml "$fixture/.github/workflows/linked.yml"
-actual=$(PINACT_STUB_MODE=bump-all bash "$core" "$fixture")
+# An absolute link, so a copy that kept the link would still resolve it and
+# the stub would write into the real target; a relative link would only break.
+ln -s "$fixture/shared/linked.yml" "$fixture/.github/workflows/linked.yml"
+actual=$(PINACT_STUB_MODE=bump-all bash "$core" "$fixture") || true
 if grep -q '^\.github/workflows/linked\.yml:8: ' <<<"$actual" && cmp -s "$fixture/shared/linked.yml" "$test_root/ci.yml.orig"; then
   pass "a symlinked workflow is scanned through a copy and its target stays untouched"
 else
@@ -139,6 +175,64 @@ else
   fail "path with a space: $actual"
 fi
 rm "$fixture/.github/workflows/with space.yml"
+
+# 2e. A rewritten line that becomes identical to its unchanged neighbor is
+#     still reported at its own line, and the other rewrite in the same run is
+#     not lost or misplaced.
+printf '%s\n' "steps:" \
+  "  - uses: actions/checkout@1111111111111111111111111111111111111111 # v6.0.0" \
+  "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+  "  - uses: actions/checkout@2222222222222222222222222222222222222222 # v6.1.0" \
+  >"$fixture/.github/workflows/aligned.yml"
+expected_aligned='.github/workflows/aligned.yml:2: actions/checkout@1111111111111111111111111111111111111111 # v6.0.0 -> actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+.github/workflows/aligned.yml:4: actions/checkout@2222222222222222222222222222222222222222 # v6.1.0 -> actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'
+actual=$(PINACT_STUB_MODE=align bash "$core" "$fixture")
+if [[ "$actual" == "$expected_aligned" ]]; then
+  pass "rewrites that match a neighboring line are each reported at their own line"
+else
+  fail "aligned rewrites:
+$actual"
+fi
+rm "$fixture/.github/workflows/aligned.yml"
+
+# 2f. A rewrite that pins the release already in use is not a newer release.
+printf '%s\n' "steps:" \
+  "  - uses: actions/checkout@v7.0.1" \
+  "  - uses: actions/checkout@v7" \
+  "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" \
+  >"$fixture/.github/workflows/same.yml"
+if actual=$(PINACT_STUB_MODE=same-release bash "$core" "$fixture") && [[ -z "$actual" ]]; then
+  pass "pinning the release already in use is not reported"
+else
+  fail "same-release rewrites were reported: $actual"
+fi
+rm "$fixture/.github/workflows/same.yml"
+
+# 2g. A SHA pin does not float with its comment: `@<sha> # v7` moving to
+#     `# v7.0.1` is a newer release, unlike the floating tag `@v7` in 2f.
+printf '%s\n' "steps:" \
+  "  - uses: actions/checkout@1111111111111111111111111111111111111111 # v7" \
+  >"$fixture/.github/workflows/series.yml"
+expected_series='.github/workflows/series.yml:2: actions/checkout@1111111111111111111111111111111111111111 # v7 -> actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'
+actual=$(PINACT_STUB_MODE=series bash "$core" "$fixture")
+if [[ "$actual" == "$expected_series" ]]; then
+  pass "a SHA pin that moves within its commented series is reported"
+else
+  fail "SHA pin within a series: [$actual]"
+fi
+rm "$fixture/.github/workflows/series.yml"
+
+# 2h. Quotes around a `uses:` value do not make an unchanged release look new.
+printf '%s\n' "steps:" \
+  "  - uses: \"actions/checkout@v7.0.1\"" \
+  "  - uses: 'actions/checkout@v7.0.1'" \
+  >"$fixture/.github/workflows/quoted.yml"
+if actual=$(PINACT_STUB_MODE=quoted bash "$core" "$fixture") && [[ -z "$actual" ]]; then
+  pass "quoted values pinned at the same release are not reported"
+else
+  fail "quoted same-release rewrites were reported: $actual"
+fi
+rm "$fixture/.github/workflows/quoted.yml"
 
 # 3. Nothing is printed when every pin is current, and the exit code is still 0.
 if actual=$(PINACT_STUB_MODE=current bash "$core" "$fixture") && [[ -z "$actual" ]]; then

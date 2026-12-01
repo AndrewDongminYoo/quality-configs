@@ -12,7 +12,7 @@ plugins:
 lint:
   disabled: [grype, osv-scanner]
   ignore:
-    - linters: [cspell, grype, markdownlint, osv-scanner, prettier, svgo, yamllint]
+    - linters: [checkov, cspell, grype, markdownlint, osv-scanner, prettier, svgo, yamllint]
       paths:
         - tests/fixtures/**
     - linters: [prettier]
