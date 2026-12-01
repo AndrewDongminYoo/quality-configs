@@ -46,4 +46,8 @@ jobs:
         run: ./scripts/install-pinact.sh
 
       - name: Run the plugin and profile proof
+        # pinact's upgrade canary looks up releases; a token avoids the shared
+        # runner's unauthenticated rate limit.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: ./scripts/test-plugin.sh

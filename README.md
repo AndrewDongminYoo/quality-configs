@@ -26,7 +26,7 @@ This plugin bundles [`runtimes/python`](./runtimes/python/plugin.yaml) so it can
 
 Dropping it is what makes the bundled linter definitions in [`linters/`](./linters) take effect.
 Trunk discovers those definitions by directory, but an external source that uses the same name wins.
-The bundled `dart` definition is identical to upstream `main` since [trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164) merged on 2026-09-09, but a consumer on `trunk-io/plugins` gets it only from an upstream release after `v1.11.0`, and as of 2026-09-26 `v1.11.0` is still the latest.
+The bundled `dart` definition is identical to upstream `main` since [trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164) merged on 2026-09-09, but a consumer on `trunk-io/plugins` gets it only from an upstream release after `v1.11.0`, and as of 2026-12-01 `v1.11.0` is still the latest.
 The bundled `toml-tidy` raises `known_good_version` to `0.7.0` and lists `.toml-tidy.toml` and `toml-tidy.toml`, the standalone configuration files that release reads, in `direct_configs`; upstream still pins `0.3.1`.
 The bundled definitions also preserve `pinact`, `grype`, and the current `osv-scanner` download definition when a consumer drops `trunk-io/plugins`.
 The bundled [`linters/plugin.yaml`](./linters/plugin.yaml) provides the `github-actions` file type that `pinact` uses for composite actions.
@@ -47,7 +47,7 @@ The plugin enables:
 - `grype`
 - `markdownlint`
 - `osv-scanner`
-- `pinact`
+- `pinact`, with its `upgrade` command
 - `prettier`
 - `trufflehog`
 - `yamllint`
@@ -97,6 +97,10 @@ A consumer that does not want it disables it locally under `actions.disabled`, t
 ### Outdated Action Pins
 
 The baseline pins GitHub Actions to commit SHAs through `pinact`, and a pin only stays current if something watches upstream releases.
+The plugin enables `pinact` with `commands: [lint, upgrade]`, so `trunk check` reports each `uses:` whose upstream has a newer release, including a new major release, and offers the new pin as a fix.
+`hold_the_line` is off for `pinact`, so a new upstream release fails the next `trunk check` on that file, including the pre-push hook, until the pin moves.
+The `upgrade` command calls the GitHub API; without a token it falls back to `gh auth token` and then to unauthenticated requests.
+A consumer that wants the lint check only writes `pinact@4.0.0` with `commands: [lint]` in its own `.trunk/trunk.yaml`, which overrides the plugin's command list.
 The `pinact-outdated` plugin reports notifications and does not open pull requests.
 This repository separately uses Dependabot for weekly grouped minor and patch GitHub Actions updates, with major updates kept separate and at most three open version-update pull requests.
 This grouped policy was authorized on 2026-10-22 to reduce the volume of individual action-update pull requests.

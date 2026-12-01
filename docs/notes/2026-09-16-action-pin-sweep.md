@@ -16,6 +16,15 @@ Minor and patch GitHub Actions updates share a group, major updates remain separ
 This supersedes the earlier decision to withhold Dependabot for this repository.
 The `pinact-outdated` plugin remains notification-only for consumers, and the historical sweep remains shelved.
 
+## Correction (2026-12-01): `upgrade` Is On by Default
+
+The root `plugin.yaml` now enables `pinact` with `commands: [lint, upgrade]`.
+This reverses the reason given under Decision for leaving `upgrade` off: a newer upstream release is now a finding that fails `trunk check` until the pin moves, by choice.
+The override sits in `lint.enabled` and not in `linters/pinact/plugin.yaml`, because `trunk-io/plugins` also defines `pinact` with `enabled: false` on `upgrade` and wins that key.
+Measured with trunk 1.29.0 and pinact 4.0.0: the resolved config carries `[lint, upgrade]` with and without `trunk-io/plugins` v1.11.0 as a source and with a bare `pinact@4.0.0` in the consumer; a consumer entry with `commands: [lint]` replaces the list.
+A run without any token (`PINACT_DISABLE_GH_AUTH=1`, no `GITHUB_TOKEN`) still reported `actions/checkout` v4.2.2 → v7.0.1 through unauthenticated API calls; a run with no network was not measured.
+`pinact-outdated` stays as the notification path for files the `github-actions` file type does not reach.
+
 ## Scope
 
 This note records why outdated GitHub Actions pins are reported as notifications rather than pull requests, and the measurements taken on 2026-09-16 that sized the sweep.

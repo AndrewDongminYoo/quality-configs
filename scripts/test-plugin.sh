@@ -91,8 +91,17 @@ assert_resolved_baseline() {
       trufflehog@3.96.0
       yamllint@1.38.0
     ]
-    missing = expected_linters - Array(data.dig("lint", "enabled"))
+    enabled = Array(data.dig("lint", "enabled"))
+    # An entry with settings resolves to a one-key mapping, such as pinact with its commands.
+    enabled_names = enabled.map { |entry| entry.is_a?(Hash) ? entry.keys.first : entry }
+    missing = expected_linters - enabled_names
     abort "missing baseline linters: #{missing.join(", ")}" unless missing.empty?
+
+    pinact = enabled.find { |entry| entry.is_a?(Hash) && entry.keys.first.start_with?("pinact@") }
+    pinact_commands = Array(pinact && pinact.values.first && pinact.values.first["commands"])
+    unless pinact_commands.include?("upgrade")
+      abort "pinact upgrade is not enabled by default; resolved commands: #{pinact_commands.inspect}"
+    end
 
     expected_runtimes = %w[node@22.22.3 python@3.14.4]
     actual_runtimes = Array(data.dig("runtimes", "enabled"))
@@ -359,6 +368,15 @@ initialize_repository "$baseline_root"
   expect_action_prints security-review-findings
   expect_action_clears_notification pinact-outdated
 
+  # The consumer has no pinact entry of its own, so it inherits the plugin's
+  # `commands: [lint, upgrade]`. The clean fixture is SHA-pinned to an old
+  # release: lint accepts it (see the standalone scenario), so only the upgrade
+  # command can report it.
+  mkdir -p .github/actions/fixture
+  cp "$repo_root/tests/fixtures/clean/action.yaml" .github/actions/fixture/action.yaml
+  expect_failure pinact .github/actions/fixture/action.yaml pinact/unpinned-action "# v4.2.2 ->"
+  git rm --quiet --force -- .github/actions/fixture/action.yaml
+
   cp "$repo_root/tests/fixtures/violations/cspell.md" spell.md
   expect_failure cspell spell.md
   cp "$repo_root/tests/fixtures/clean/README.md" spell.md
@@ -442,7 +460,10 @@ awk -v id="$plugin_id" -v path="$plugin_root" '
     print "    - grype@0.110.0"
     print "    - kotlin-lint@1.8.0"
     print "    - osv-scanner@2.4.0"
-    print "    - pinact@4.0.0"
+    # Lint only: the clean fixture is pinned to an old release, which the
+    # default upgrade command reports. This also proves the consumer-side opt-out.
+    print "    - pinact@4.0.0:"
+    print "        commands: [lint]"
     print "    - toml-tidy@0.7.0"
   }
 ' "$repo_root/profiles/baseline/trunk.yaml" >"$standalone_root/.trunk/trunk.yaml"

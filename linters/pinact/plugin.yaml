@@ -47,10 +47,9 @@ lint:
           is_security: true
           read_output_from: stdout
           disable_upstream: true
-          # Same as upstream: the upgrade command stays off. A consumer that
-          # wants it enables it with `commands: [lint, upgrade]`; with
-          # hold_the_line off, every newer upstream release then blocks the
-          # commit, so the pinact-outdated action is the notification path.
+          # Same as upstream: off in the definition. The root plugin.yaml turns
+          # it on with `commands: [lint, upgrade]`, which works whichever source
+          # owns this definition; a consumer opts out with `commands: [lint]`.
           enabled: false
       direct_configs:
         - .pinact.yml
