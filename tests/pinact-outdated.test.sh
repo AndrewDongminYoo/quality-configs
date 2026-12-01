@@ -272,6 +272,15 @@ if out=$(cd "$fixture" && PINACT_STUB_MODE=resolved-nothing bash "$notify") && [
 else
   fail "a partial scan that resolved nothing printed: $out"
 fi
+# Without pinact on PATH or in the trunk cache, the standing notification and
+# the command it carries can no longer be acted on, so it is cleared; nothing
+# new is raised.
+mkdir -p "$test_root/empty-cache"
+if out=$(cd "$fixture" && PATH=/usr/bin:/bin TRUNK_CACHE="$test_root/empty-cache" bash "$notify") && grep -q "notifications_to_delete" <<<"$out" && ! grep -q "^notifications:" <<<"$out"; then
+  pass "a machine without pinact clears the notification"
+else
+  fail "a machine without pinact printed: [$out]"
+fi
 if out=$(cd "$fixture" && PINACT_STUB_MODE=partial bash "$notify") && grep -q "The scan was partial" <<<"$out" && grep -q "pnpm/action-setup" <<<"$out"; then
   pass "a partial scan with findings is marked partial in the notification"
 else

@@ -106,7 +106,7 @@ This grouped policy was authorized on 2026-10-22 to reduce the volume of individ
 
 [`pinact-outdated`](./actions/pinact-outdated/plugin.yaml) is a trunk action that once a day copies the repository's workflow and action files aside, runs `pinact run --update` on the copy, and reports each `uses:` whose upstream has a newer release as a `notification_v1` message.
 It edits nothing; re-pinning stays a local `pinact run` from the repository root after editing the version comment to the tag you want, and the notification carries that command with the path of the pinact binary the scan used, because trunk's `github-actions` file type reaches only `.github/actions/**` while the scan covers every `action.yml` in the tree.
-The plugin defines it but does not enable it, since it calls the GitHub API from the daemon; a consumer opts in with `trunk actions enable pinact-outdated`, and the action is silent when pinact is unavailable.
+The plugin defines it but does not enable it, since it calls the GitHub API from the daemon; a consumer opts in with `trunk actions enable pinact-outdated`, and when pinact is unavailable the action raises nothing and clears a notification it raised earlier, whose re-pin command would name a missing binary.
 
 A weekly sweep across every owned repository ran here once, on 2026-09-16, and was removed the same day: its tracking issue in this public repository read as a defect report against the plugin, which it was not.
 `docs/notes/2026-09-16-action-pin-sweep.md` keeps the design, the measurements and the reason for the removal; the sweep belongs in a place whose issues are not this plugin's.

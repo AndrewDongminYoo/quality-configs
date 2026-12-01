@@ -5,7 +5,7 @@
 #
 # Silent when pinact is unavailable or fails: a daily background action must
 # never turn a missing tool or a network error into a standing warning. A
-# machine without pinact simply gets no notification.
+# machine without pinact gets no notification, and loses one it had.
 
 set -euo pipefail
 
@@ -15,9 +15,15 @@ id=pinact-outdated
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 
 # Exit 3 is a partial scan: the resolved lines are still worth showing, and the
-# unresolvable ones are the repository's own floating refs.
+# unresolvable ones are the repository's own floating refs. Exit 1 means no
+# pinact was found: nothing new is raised, but a standing notification is
+# cleared, since its re-pin command names a binary that is gone.
 status=0
 report=$(bash "$here/pinact-outdated.sh" "$repo_root" 2>/dev/null) || status=$?
+if ((status == 1)); then
+  printf 'notifications_to_delete:\n  - %s\n' "$id"
+  exit 0
+fi
 if ((status != 0 && status != 3)); then
   exit 0
 fi
