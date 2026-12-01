@@ -114,6 +114,10 @@ report_file() {
       sub(/[ \t].*$/, "", r)
       return r
     }
+    # A length test, not an interval expression, which some awk builds lack.
+    function is_sha(r) {
+      return length(r) == 40 && r ~ /^[0-9a-f]+$/
+    }
     # The release a value names: its version comment, else a ref that is not
     # a full commit SHA; empty for a bare SHA.
     function release_of(value,   r, hash) {
@@ -125,18 +129,21 @@ report_file() {
         return r
       }
       r = ref_of(value)
-      # A length test, not an interval expression, which some awk builds lack.
-      return (length(r) == 40 && r ~ /^[0-9a-f]+$/) ? "" : r
+      return is_sha(r) ? "" : r
     }
-    function same_release(a, b) {
+    # Only a floating tag such as `@v7` tracks the newest release in its series;
+    # a SHA stays where it was whatever its comment names, so for a SHA only an
+    # identical release counts as the same one.
+    function same_release(before, a, b) {
       if (a == "" || b == "") return 0
-      return a == b || index(b, a ".") == 1
+      if (a == b) return 1
+      return !is_sha(ref_of(before)) && index(b, a ".") == 1
     }
     NR == FNR { old[FNR] = $0; next }
     $0 != old[FNR] {
       before = uses_value(old[FNR]); after = uses_value($0)
       if (ref_of(before) == ref_of(after)) next
-      if (same_release(release_of(before), release_of(after))) next
+      if (same_release(before, release_of(before), release_of(after))) next
       printf "%s:%d: %s -> %s\n", file, FNR, before, after
     }
   ' "$orig/$rel" "$copy/$rel" || true

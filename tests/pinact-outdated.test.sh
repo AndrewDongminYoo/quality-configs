@@ -88,6 +88,13 @@ case "${PINACT_STUB_MODE:-bump}" in
       "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
       >.github/workflows/same.yml
     ;;
+  series)
+    # A SHA whose comment names only the major release moves to a newer
+    # release in that series.
+    printf '%s\n' "steps:" \
+      "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
+      >.github/workflows/series.yml
+    ;;
   nested)
     sed -i.bak 's|actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0|actions/setup-node@0000000000000000000000000000000000000000 # v7.1.0|' actions/setup/action.yml
     rm -f actions/setup/action.yml.bak
@@ -193,6 +200,20 @@ else
   fail "same-release rewrites were reported: $actual"
 fi
 rm "$fixture/.github/workflows/same.yml"
+
+# 2g. A SHA pin does not float with its comment: `@<sha> # v7` moving to
+#     `# v7.0.1` is a newer release, unlike the floating tag `@v7` in 2f.
+printf '%s\n' "steps:" \
+  "  - uses: actions/checkout@1111111111111111111111111111111111111111 # v7" \
+  >"$fixture/.github/workflows/series.yml"
+expected_series='.github/workflows/series.yml:2: actions/checkout@1111111111111111111111111111111111111111 # v7 -> actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'
+actual=$(PINACT_STUB_MODE=series bash "$core" "$fixture")
+if [[ "$actual" == "$expected_series" ]]; then
+  pass "a SHA pin that moves within its commented series is reported"
+else
+  fail "SHA pin within a series: [$actual]"
+fi
+rm "$fixture/.github/workflows/series.yml"
 
 # 3. Nothing is printed when every pin is current, and the exit code is still 0.
 if actual=$(PINACT_STUB_MODE=current bash "$core" "$fixture") && [[ -z "$actual" ]]; then
