@@ -19,8 +19,10 @@
 #        pinact reported an error on some line (a floating branch ref such as
 #        `@stable` that it cannot pin, or a lookup that failed) — the lines it
 #        did resolve are still printed and its errors go to stderr, so a
-#        partial scan never reads as "all current"; 1 when pinact is not
-#        available at all.
+#        partial scan never reads as "all current"; 4 when pinact is not
+#        available at all. Any other nonzero exit is a scan that failed
+#        before pinact ran (`set -e`), for example a copy that hit a dangling
+#        symlink.
 #
 # pinact needs a GitHub token to resolve the latest releases: it reads
 # GITHUB_TOKEN or PINACT_GITHUB_TOKEN, and falls back to `gh auth token`.
@@ -38,7 +40,7 @@ if [[ -z "$pinact_bin" ]]; then
 fi
 if [[ -z "$pinact_bin" || ! -x "$pinact_bin" ]]; then
   echo "pinact-outdated: pinact not found on PATH or in the trunk tool cache" >&2
-  exit 1
+  exit 4
 fi
 
 # Without a token pinact shares the anonymous 60-requests-per-hour budget of

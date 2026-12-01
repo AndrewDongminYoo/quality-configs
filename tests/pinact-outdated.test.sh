@@ -272,6 +272,24 @@ if out=$(cd "$fixture" && PINACT_STUB_MODE=resolved-nothing bash "$notify") && [
 else
   fail "a partial scan that resolved nothing printed: $out"
 fi
+# Without pinact on PATH or in the trunk cache, the standing notification and
+# the command it carries can no longer be acted on, so it is cleared; nothing
+# new is raised.
+mkdir -p "$test_root/empty-cache"
+if out=$(cd "$fixture" && PATH=/usr/bin:/bin TRUNK_CACHE="$test_root/empty-cache" bash "$notify") && grep -q "notifications_to_delete" <<<"$out" && ! grep -q "^notifications:" <<<"$out"; then
+  pass "a machine without pinact clears the notification"
+else
+  fail "a machine without pinact printed: [$out]"
+fi
+# Any other scan failure keeps the notification: a dangling symlink under
+# .github makes the copy fail before pinact runs, with pinact installed.
+ln -s "$test_root/does-not-exist.yml" "$fixture/.github/workflows/dangling.yml"
+if out=$(cd "$fixture" && PINACT_STUB_MODE=bump bash "$notify") && [[ -z "$out" ]]; then
+  pass "a scan that fails before pinact runs keeps the last notification"
+else
+  fail "a scan that failed before pinact ran printed: [$out]"
+fi
+rm "$fixture/.github/workflows/dangling.yml"
 if out=$(cd "$fixture" && PINACT_STUB_MODE=partial bash "$notify") && grep -q "The scan was partial" <<<"$out" && grep -q "pnpm/action-setup" <<<"$out"; then
   pass "a partial scan with findings is marked partial in the notification"
 else
