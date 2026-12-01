@@ -3,16 +3,17 @@
 # the archive against the checksum recorded here, and put it on PATH.
 #
 # The version and both checksums come from the upstream release's
-# pinact_<version>_checksums.txt; bump all three together.
+# pinact_<version>_checksums.txt; bump all three together. The version matches
+# the pinact linter's pin in plugin.yaml, so CI runs the release consumers run.
 #
 # Usage: install-pinact.sh [<install-dir>]   (default: $RUNNER_TEMP/pinact or a temp dir)
 
 set -euo pipefail
 
-version=5.0.0
+version=4.0.0
 declare -A checksums=(
-  [amd64]=d005bbb85da80dacdc07816f24a5da723a9f6d1e9f3d3e7e73df33f9caa1358f
-  [arm64]=d28ca5e9ddd7950da4a808288f8a83f84fc3ca40e86bab970f3adeef33578c0b
+  [amd64]=cc220902615325b10bd3bc52ed3de27488f79adaec52adcd12bd2194c2d2c592
+  [arm64]=c5d8ef4b253a749b754ad04f484d93c78fade5470bb549d58df6a8aeca9b18bf
 )
 
 case "$(uname -m)" in
