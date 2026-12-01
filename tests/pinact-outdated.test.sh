@@ -95,6 +95,13 @@ case "${PINACT_STUB_MODE:-bump}" in
       "  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" \
       >.github/workflows/series.yml
     ;;
+  quoted)
+    # pinact 4.0.0 keeps the quotes of a quoted `uses:` value when it pins it.
+    printf '%s\n' "steps:" \
+      "  - uses: \"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\" # v7.0.1" \
+      "  - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1" \
+      >.github/workflows/quoted.yml
+    ;;
   nested)
     sed -i.bak 's|actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0|actions/setup-node@0000000000000000000000000000000000000000 # v7.1.0|' actions/setup/action.yml
     rm -f actions/setup/action.yml.bak
@@ -214,6 +221,18 @@ else
   fail "SHA pin within a series: [$actual]"
 fi
 rm "$fixture/.github/workflows/series.yml"
+
+# 2h. Quotes around a `uses:` value do not make an unchanged release look new.
+printf '%s\n' "steps:" \
+  "  - uses: \"actions/checkout@v7.0.1\"" \
+  "  - uses: 'actions/checkout@v7.0.1'" \
+  >"$fixture/.github/workflows/quoted.yml"
+if actual=$(PINACT_STUB_MODE=quoted bash "$core" "$fixture") && [[ -z "$actual" ]]; then
+  pass "quoted values pinned at the same release are not reported"
+else
+  fail "quoted same-release rewrites were reported: $actual"
+fi
+rm "$fixture/.github/workflows/quoted.yml"
 
 # 3. Nothing is printed when every pin is current, and the exit code is still 0.
 if actual=$(PINACT_STUB_MODE=current bash "$core" "$fixture") && [[ -z "$actual" ]]; then

@@ -101,17 +101,20 @@ pinact_status=0
 # a pinning finding for the pinact linter, not an outdated pin.
 report_file() {
   local rel=$1
-  awk -v file="$rel" '
+  awk -v file="$rel" -v apostrophe="'" '
     function uses_value(line) {
       sub(/^[ \t]*-?[ \t]*uses:[ \t]*/, "", line)
       sub(/[ \t]+$/, "", line)
       return line
     }
-    # The ref after "@", without the version comment.
+    # The ref after "@", without the version comment or the quotes of a quoted
+    # value, which pinact keeps when it rewrites one.
     function ref_of(value,   r) {
       r = value
       sub(/^[^@]*@/, "", r)
       sub(/[ \t].*$/, "", r)
+      gsub(/"/, "", r)
+      gsub(apostrophe, "", r)
       return r
     }
     # A length test, not an interval expression, which some awk builds lack.
