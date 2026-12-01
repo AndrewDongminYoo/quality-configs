@@ -153,7 +153,9 @@ expect_failure() {
   local expected_location=${5:-}
   local output_file="$test_root/${linter_id//\//-}-failure.log"
 
-  git add -- "$target_file"
+  # EXPECT_UNSTAGED keeps the target out of the index, for a linter that reads
+  # the working tree against the index.
+  [[ -n "${EXPECT_UNSTAGED:-}" ]] || git add -- "$target_file"
   if trunk check --no-fix --no-progress --color=false --print-failures --verbose --cache=false --filter="$linter_id" "$target_file" 2>&1 | tee "$output_file"; then
     find .trunk/out -maxdepth 1 -type f -name '*.yaml' -print -exec sed -n '1,240p' {} \;
     find .trunk/logs -maxdepth 2 -type f -print -exec tail -n 160 {} \;
@@ -375,6 +377,30 @@ initialize_repository "$baseline_root"
   cp "$repo_root/tests/fixtures/clean/action.yaml" .github/actions/fixture/action.yaml
   expect_failure pinact .github/actions/fixture/action.yaml pinact/unpinned-action "# v4.2.2 ->"
   git rm --quiet --force -- .github/actions/fixture/action.yaml
+
+  mkdir -p .github/workflows
+  cp "$repo_root/tests/fixtures/violations/workflow.yaml" .github/workflows/ci.yaml
+  expect_failure actionlint .github/workflows/ci.yaml actionlint/expression 'undefined variable "undefined_context"'
+  cp "$repo_root/tests/fixtures/clean/workflow.yaml" .github/workflows/ci.yaml
+  expect_success actionlint .github/workflows/ci.yaml
+  git rm --quiet --force -- .github/workflows/ci.yaml
+
+  cp "$repo_root/tests/fixtures/violations/Dockerfile" Dockerfile
+  expect_failure checkov Dockerfile checkov/CKV_DOCKER_3
+  cp "$repo_root/tests/fixtures/clean/Dockerfile" Dockerfile
+  expect_success checkov Dockerfile
+
+  # git-diff-check runs `git diff --check`, which compares the working tree with
+  # the index, so the conflict markers stay unstaged; once staged they pass.
+  cp "$repo_root/tests/fixtures/clean/README.md" diff.md
+  git add -- diff.md
+  printf '<<<<<<< ours\nseed\n=======\nother\n>>>>>>> theirs\n' >diff.md
+  EXPECT_UNSTAGED=1 expect_failure git-diff-check diff.md git-diff-check/error "leftover conflict marker"
+  cp "$repo_root/tests/fixtures/clean/README.md" diff.md
+  expect_success git-diff-check diff.md
+
+  # trufflehog has no failure canary: the baseline runs it with
+  # --only-verified, so a failing fixture would need a live credential.
 
   cp "$repo_root/tests/fixtures/violations/cspell.md" spell.md
   expect_failure cspell spell.md
