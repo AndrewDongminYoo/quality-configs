@@ -15,12 +15,13 @@ id=pinact-outdated
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 
 # Exit 3 is a partial scan: the resolved lines are still worth showing, and the
-# unresolvable ones are the repository's own floating refs. Exit 1 means no
+# unresolvable ones are the repository's own floating refs. Exit 4 means no
 # pinact was found: nothing new is raised, but a standing notification is
-# cleared, since its re-pin command names a binary that is gone.
+# cleared, since its re-pin command names a binary that is gone. Any other
+# failure says nothing about the pins, so the notification stays.
 status=0
 report=$(bash "$here/pinact-outdated.sh" "$repo_root" 2>/dev/null) || status=$?
-if ((status == 1)); then
+if ((status == 4)); then
   printf 'notifications_to_delete:\n  - %s\n' "$id"
   exit 0
 fi
