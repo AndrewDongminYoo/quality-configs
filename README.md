@@ -28,7 +28,7 @@ Dropping it is what makes the bundled linter definitions in [`linters/`](./linte
 Trunk discovers those definitions by directory, but an external source that uses the same name wins.
 The bundled `dart` definition is identical to upstream `main` since [trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164) merged on 2026-09-09, but a consumer on `trunk-io/plugins` gets it only from an upstream release after `v1.11.0`, and as of 2026-12-01 `v1.11.0` is still the latest.
 The bundled `toml-tidy` raises `known_good_version` to `0.7.0` and lists `.toml-tidy.toml` and `toml-tidy.toml`, the standalone configuration files that release reads, in `direct_configs`; upstream still pins `0.3.1`.
-The bundled definitions also preserve `pinact`, `grype`, and the current `osv-scanner` download definition when a consumer drops `trunk-io/plugins`.
+The bundled definitions also preserve `pinact` and the current `osv-scanner` download definition when a consumer drops `trunk-io/plugins`.
 The bundled [`linters/plugin.yaml`](./linters/plugin.yaml) provides the `github-actions` file type that `pinact` uses for composite actions.
 The GDScript linters `gdformat` and `gdlint` in [`linters/gdtoolkit`](./linters/gdtoolkit/plugin.yaml) have no upstream counterpart, so they take effect whether or not the consumer keeps `trunk-io/plugins`; neither is enabled by default, and a Godot repository opts in by adding `gdformat@4.5.0` and `gdlint@4.5.0` to its own `lint.enabled`.
 [`kotlin-lint`](./linters/kotlin-lint/plugin.yaml) reports every ktlint violation as SARIF, including the rules `ktlint -F` cannot fix, which the upstream `ktlint` definition accepts because it only formats; it is not enabled by the plugin or a profile, and a Kotlin repository opts in with `trunk check enable kotlin-lint@1.8.0`, keeping `ktlint` for formatting.
@@ -44,7 +44,6 @@ The plugin enables:
 - `checkov`
 - `cspell`
 - `git-diff-check`
-- `grype`
 - `markdownlint`
 - `osv-scanner`
 - `pinact`, with its `upgrade` command
@@ -196,7 +195,6 @@ The adoption evidence from the first consumer is recorded in [`docs/notes/2026-0
 - [Trunk shared configs](https://docs.trunk.io/code-quality/overview/linters/shared-configs)
 - [`trunk-io/configs`](https://github.com/trunk-io/configs)
 - [`pinact`](https://github.com/suzuki-shunsuke/pinact)
-- [`grype`](https://github.com/anchore/grype)
 - [Prettier configuration](https://prettier.io/docs/configuration)
 - [Prettier plugins](https://prettier.io/docs/plugins)
 - [`prettier-plugin-markdown-dart`](https://github.com/AndrewDongminYoo/prettier-plugin-markdown-dart)

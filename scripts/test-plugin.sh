@@ -83,7 +83,6 @@ assert_resolved_baseline() {
       checkov@3.3.16
       cspell@10.2.0
       git-diff-check
-      grype@0.110.0
       markdownlint@0.49.1
       osv-scanner@2.4.0
       pinact@4.0.0
@@ -457,7 +456,6 @@ awk -v id="$plugin_id" -v path="$plugin_root" '
     print "    - dart@3.10.8"
     print "    - gdformat@4.5.0"
     print "    - gdlint@4.5.0"
-    print "    - grype@0.110.0"
     print "    - kotlin-lint@1.8.0"
     print "    - osv-scanner@2.4.0"
     # Lint only: the clean fixture is pinned to an old release, which the
@@ -501,12 +499,6 @@ awk -v id="$plugin_id" -v path="$plugin_root" '
   cp "$repo_root/tests/fixtures/clean/action.yaml" .github/actions/fixture/action.yaml
   expect_success pinact .github/actions/fixture/action.yaml
   unset PINACT_DISABLE_GH_AUTH
-
-  cp "$repo_root/tests/fixtures/violations/Gemfile.lock" Gemfile.lock
-  expect_failure grype Gemfile.lock grype/ "vulnerability in gem package: rack" Gemfile.lock
-  assert_generated_output_contains '/plugin/linters/grype/grype_to_sarif.py'
-  cp "$repo_root/tests/fixtures/clean/Gemfile.lock" Gemfile.lock
-  expect_success grype Gemfile.lock
 
   cp "$repo_root/tests/fixtures/violations/Gemfile.lock" Gemfile.lock
   expect_failure osv-scanner Gemfile.lock osv-scanner/ "Current version is vulnerable: 2.2.6.2." Gemfile.lock
