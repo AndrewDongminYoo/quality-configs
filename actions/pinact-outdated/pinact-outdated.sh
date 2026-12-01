@@ -4,8 +4,9 @@
 #
 # The repository's `.github/` tree, root `action.yml`/`action.yaml`, and any
 # `.pinact.yaml` are copied to a temporary directory; `pinact run --update`
-# rewrites the copy to the latest releases; the copy is diffed against the
-# original. One line per changed `uses:` value:
+# rewrites the copy to the latest releases; the copy is compared with the
+# original line by line. One line per `uses:` value that moved to another
+# release:
 #
 #   <path>:<line>: <old uses value> -> <new uses value>
 #
@@ -88,32 +89,57 @@ copy_tree "$copy"
 pinact_status=0
 (cd "$copy" && "$pinact_bin" run --update >"$work/pinact.log" 2>&1) || pinact_status=$?
 
-# Each copied file is diffed against its original by path, so the report
-# never parses a diff header (which GNU diff quotes when a path has a space).
-# `diff -U0` gives one hunk per changed run of lines; pinact changes one line
-# per `uses:`, so old and new lines pair up by position inside a hunk. The
-# awk keeps only the `uses:` value of each side.
+# Each copied file is compared with its original by path, line by line:
+# pinact rewrites a `uses:` value in place and never adds or removes a line, so
+# line N of the copy is line N of the original. A diff would align lines by
+# content instead, and a rewritten line that became identical to its neighbor
+# then shifted into the wrong hunk.
+#
+# A rewrite is reported only when it moves to another release. Pinning the
+# release already in use (a tag such as `@v7.0.1` or the floating `@v7` to a
+# SHA with `# v7.0.1`, or a bare SHA that only gains its version comment) is
+# a pinning finding for the pinact linter, not an outdated pin.
 report_file() {
   local rel=$1
-  diff -U0 "$orig/$rel" "$copy/$rel" 2>/dev/null | awk -v file="$rel" '
-    function flush(   i) {
-      for (i = 1; i <= n_old && i <= n_new; i++) {
-        printf "%s:%d: %s -> %s\n", file, start + i - 1, old[i], new[i]
-      }
-      n_old = 0; n_new = 0
-    }
+  awk -v file="$rel" '
     function uses_value(line) {
-      sub(/^[-+]/, "", line)
       sub(/^[ \t]*-?[ \t]*uses:[ \t]*/, "", line)
       sub(/[ \t]+$/, "", line)
       return line
     }
-    /^(\+\+\+|---) / { next }
-    /^@@ /     { flush(); s = $0; sub(/^@@ -[0-9,]+ \+/, "", s); sub(/[ ,].*$/, "", s); start = s + 0; next }
-    /^-/       { old[++n_old] = uses_value($0); next }
-    /^\+/      { new[++n_new] = uses_value($0); next }
-    END        { flush() }
-  ' || true
+    # The ref after "@", without the version comment.
+    function ref_of(value,   r) {
+      r = value
+      sub(/^[^@]*@/, "", r)
+      sub(/[ \t].*$/, "", r)
+      return r
+    }
+    # The release a value names: its version comment, else a ref that is not
+    # a full commit SHA; empty for a bare SHA.
+    function release_of(value,   r, hash) {
+      hash = index(value, "#")
+      if (hash) {
+        r = substr(value, hash + 1)
+        sub(/^[ \t]+/, "", r)
+        sub(/[ \t].*$/, "", r)
+        return r
+      }
+      r = ref_of(value)
+      # A length test, not an interval expression, which some awk builds lack.
+      return (length(r) == 40 && r ~ /^[0-9a-f]+$/) ? "" : r
+    }
+    function same_release(a, b) {
+      if (a == "" || b == "") return 0
+      return a == b || index(b, a ".") == 1
+    }
+    NR == FNR { old[FNR] = $0; next }
+    $0 != old[FNR] {
+      before = uses_value(old[FNR]); after = uses_value($0)
+      if (ref_of(before) == ref_of(after)) next
+      if (same_release(release_of(before), release_of(after))) next
+      printf "%s:%d: %s -> %s\n", file, FNR, before, after
+    }
+  ' "$orig/$rel" "$copy/$rel" || true
 }
 while IFS= read -r rel; do
   rel=${rel#./}
