@@ -47,7 +47,7 @@ The fork then adds:
 
 - `dart` analyze output parsed as JSON with a decoder ([#1198](https://github.com/trunk-io/plugins/pull/1198)).
 - `gdformat` and `gdlint` for GDScript ([#1178](https://github.com/trunk-io/plugins/pull/1178)). Neither is enabled by default; a Godot repository adds `gdformat@4.5.0` and `gdlint@4.5.0` to its own `lint.enabled`.
-- A `ktlint` `lint` command that reports the rules `ktlint -F` cannot fix ([#1179](https://github.com/trunk-io/plugins/pull/1179)). A Kotlin repository opts in with `ktlint@1.8.0` and `commands: [format, lint]`.
+- A `ktlint` `lint` command that reports the rules `ktlint -F` cannot fix ([#1179](https://github.com/trunk-io/plugins/pull/1179)). A Kotlin repository opts in with `ktlint@1.8.0` and `commands: [format, lint]`. This plugin no longer defines `kotlin-lint`, so a repository that enabled it replaces that entry with this one in the same edit that moves the refs.
 - `toml-tidy` 0.7.0 ([#1190](https://github.com/trunk-io/plugins/pull/1190)).
 - `osv-scanner` finding locations in `pubspec.lock` ([#1199](https://github.com/trunk-io/plugins/pull/1199)).
 - `shellcheck` autofixes that stay correct on lines with multi-byte characters ([#1206](https://github.com/trunk-io/plugins/pull/1206)).
@@ -201,6 +201,9 @@ Roll out one repository at a time:
 5. Run `trunk fmt --no-fix --diff=full`.
 6. Run each newly enabled linter with `trunk check --all --no-fix --filter=<linter>`.
 7. Review findings before enabling any mutating hook.
+
+A repository that already uses this plugin from before `v0.15.0` moves both refs in one edit of `.trunk/trunk.yaml`, before it runs Trunk: the `trunk` source to the fork tag and the `quality-configs` source to the new release.
+With only one of them moved, the bundled definitions of the older release merge with the fork's and the configuration does not resolve, and `trunk plugins add` cannot repair it because that command needs a configuration it can already resolve.
 
 Work in the repository's own checkout.
 Trunk treats a linked worktree as a separate repository but writes `core.hooksPath` into the shared `.git/config`, so applying a profile from a worktree changes which hooks the primary checkout runs.
