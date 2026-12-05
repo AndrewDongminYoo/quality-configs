@@ -256,7 +256,10 @@ expect_action_enabled() {
   local output_file="$test_root/actions-list.log"
 
   trunk actions list --no-progress --color=false 2>&1 | tee "$output_file" >/dev/null
-  if ! awk '/^Enabled actions:/{on=1; next} /^Disabled actions:/{on=0} on' "$output_file" | grep -Fq "  $action_id"; then
+  # Process substitution, not a pipe: under pipefail an early-exiting grep -q
+  # closes the pipe while awk still writes, which fails the pipeline although
+  # the action matched.
+  if ! grep -Fq "  $action_id" < <(awk '/^Enabled actions:/{on=1; next} /^Disabled actions:/{on=0} on' "$output_file"); then
     printf 'Expected %s among the enabled actions\n' "$action_id" >&2
     exit 1
   fi
