@@ -23,7 +23,7 @@ Use sentence-level line breaks, do not hard-wrap prose, and add a language ident
 Run the following checks before proposing a release:
 
 ```bash
-trunk fmt --no-fix --diff=full README.md AGENTS.md CLAUDE.md plugin.yaml actions configs linters profiles runtimes docs scripts tests .trunk .github
+trunk fmt --no-fix --diff=full README.md AGENTS.md CLAUDE.md plugin.yaml actions configs profiles docs scripts tests .trunk .github
 trunk check --all --no-fix
 git diff --check
 ```

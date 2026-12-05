@@ -22,19 +22,24 @@ Removing the repeated `actions` block from a profile silently re-enables the gen
 
 ## Version Pins Move Together
 
-A linter or runtime version appears in four independent places, and all four must change in the same commit:
+A linter or runtime version appears in three independent places, and all three must change in the same commit:
 
 1. `plugin.yaml` under `lint.enabled` and `runtimes.enabled`.
 2. Each `profiles/*/trunk.yaml` that re-declares the same tool.
 3. The hardcoded `expected_linters` and `expected_runtimes` arrays inside the Ruby block in `scripts/test-plugin.sh`.
-4. `runtimes/python/plugin.yaml`, which pins the same version twice: `known_good_version` and the `version:` bound on its single download entry.
 
 Bumping the plugin alone fails the script; changing the script alone produces a vacuous pass.
-Moving the Python pin without the fourth location produces neither, because the bundled runtime keeps resolving the version it declares and the mismatch surfaces only in a consumer that dropped `trunk-io/plugins`.
 `cli.version` has the same shape across the four profiles and `.trunk/trunk.yaml`, and must stay compatible with `required_trunk_version` in `plugin.yaml`.
 Two more pins follow the same rule.
 The pinact version and checksums in `scripts/install-pinact.sh` match the `pinact` pin, so CI runs the release consumers run.
-The `trunk-io/plugins` `ref` that `scripts/test-plugin.sh` writes into each consumer matches the one in `.trunk/trunk.yaml`.
+The `trunk` source `ref` that `scripts/test-plugin.sh` writes into each consumer matches the one in `.trunk/trunk.yaml` and the one `README.md` tells consumers to use.
+
+## Linter Definitions Live in the Fork
+
+Consumers use the fork `AndrewDongminYoo/trunk-plugins` as their `trunk` source, at a `v1.11.0-fork.N` tag on its `master` branch: `trunk-io/plugins` `main` plus the unreleased upstream pull requests this baseline needs.
+This repository defines no linters or runtimes.
+A definition here with a name the `trunk` source also defines merges with it key by key: conflicting keys can break `trunk config print` for every consumer, and a `${plugin}` parser path can resolve to the other source's root.
+A change to a linter definition goes to the fork, as a branch merged into `master` with `--no-ff`, followed by a new tag and the `ref` change above.
 
 ## Every New Linter Needs a Canary Pair
 

@@ -10,12 +10,6 @@ plugin_id="quality-configs-test-$$"
 mkdir -p "$plugin_root"
 cp "$repo_root/plugin.yaml" "$plugin_root/plugin.yaml"
 cp -R "$repo_root/configs" "$plugin_root/configs"
-# Trunk discovers linters/<name>/plugin.yaml and runtimes/<name>/plugin.yaml on
-# its own. The staged copy must carry them, or the test resolves a different
-# plugin than consumers get. The standalone scenario removes trunk-io/plugins
-# so the bundled definitions win each name collision.
-cp -R "$repo_root/linters" "$plugin_root/linters"
-cp -R "$repo_root/runtimes" "$plugin_root/runtimes"
 # Actions resolve the same way: actions/<id>/plugin.yaml, run from that directory
 # through ${cwd}, so the staged copy must carry the script beside its definition.
 cp -R "$repo_root/actions" "$plugin_root/actions"
@@ -125,8 +119,10 @@ assert_resolved_baseline() {
 }
 
 # A consumer merges a profile into its existing .trunk/trunk.yaml, so the
-# generated plugin sources survive. Copying the profile over the file would
-# discard them, and the runtime pins resolve only through trunk-io/plugins.
+# generated plugin sources survive, with the `trunk` source moved to the fork
+# that carries the linter definitions this plugin relies on. Copying the
+# profile over the file would discard the sources, and the runtime pins and
+# linter definitions resolve only through that source.
 apply_profile() {
   local profile_name=$1
   local target_file=$2
@@ -136,8 +132,8 @@ apply_profile() {
       print "plugins:"
       print "  sources:"
       print "    - id: trunk"
-      print "      ref: v1.11.0"
-      print "      uri: https://github.com/trunk-io/plugins"
+      print "      ref: v1.11.0-fork.4"
+      print "      uri: https://github.com/AndrewDongminYoo/trunk-plugins"
       print ""
       inserted = 1
     }
@@ -225,6 +221,29 @@ expect_format_success() {
 
   git add -- "$target_file"
   trunk fmt --no-fix --no-progress --filter="$linter_id" "$target_file"
+}
+
+# A lint run reports an autofix but does not apply it, so it passes whether or
+# not the fix lands on the right bytes. This applies the fix and compares the
+# file with the expected result byte for byte.
+expect_fix_result() {
+  local linter_id=$1
+  local target_file=$2
+  local expected_file=$3
+  local output_file="$test_root/${linter_id//\//-}-fix.log"
+
+  git add -- "$target_file"
+  if ! trunk check --fix --no-progress --color=false --cache=false --filter="$linter_id" "$target_file" >"$output_file" 2>&1; then
+    cat "$output_file" >&2
+    printf '%s failed while fixing %s\n' "$linter_id" "$target_file" >&2
+    exit 1
+  fi
+  if ! cmp -s -- "$target_file" "$expected_file"; then
+    cat "$output_file" >&2
+    od -c "$target_file" >&2
+    printf '%s autofix of %s did not match %s\n' "$linter_id" "$target_file" "$expected_file" >&2
+    exit 1
+  fi
 }
 
 # The security-review-findings action is an adapter around a hook shipped by a
@@ -371,7 +390,7 @@ initialize_repository "$baseline_root"
 
   # The consumer has no pinact entry of its own, so it inherits the plugin's
   # `commands: [lint, upgrade]`. The clean fixture is SHA-pinned to an old
-  # release: lint accepts it (see the standalone scenario), so only the upgrade
+  # release: lint accepts it (see the fork linter scenario), so only the upgrade
   # command can report it.
   mkdir -p .github/actions/fixture
   cp "$repo_root/tests/fixtures/clean/action.yaml" .github/actions/fixture/action.yaml
@@ -452,47 +471,35 @@ initialize_repository "$baseline_root"
   fi
 )
 
-# A consumer that drops trunk-io/plugins depends on the bundled runtime, and on
-# it alone: python@3.14.4 is absent from the CLI's built-in definitions, so
-# without runtimes/python the config is rejected before any linter runs. This is
-# also the only configuration in which the bundled linter definitions win, since
-# nothing is left to collide with their names.
-#
-# The source is written into the file rather than added with `trunk plugins add`.
-# That command needs a config it can already resolve, and a profile pinning a
-# runtime only this plugin defines is not resolvable until the plugin is in the
-# sources, so the bootstrap has to happen in one write.
-standalone_root="$test_root/standalone"
-initialize_repository "$standalone_root"
-mkdir -p "$standalone_root/.trunk"
-awk -v id="$plugin_id" -v path="$plugin_root" '
-  /^runtimes:$/ && !inserted {
-    print "plugins:"
-    print "  sources:"
-    print "    - id: " id
-    print "      local: " path
-    print ""
-    inserted = 1
-  }
-  { print }
-  END {
-    print ""
-    print "lint:"
-    print "  enabled:"
-    print "    - dart@3.10.8"
-    print "    - gdformat@4.5.0"
-    print "    - gdlint@4.5.0"
-    print "    - kotlin-lint@1.8.0"
-    print "    - osv-scanner@2.4.0"
+# The linter definitions this plugin relies on beyond the baseline (dart's JSON
+# analyze parser, gdformat and gdlint, ktlint's lint command, toml-tidy 0.7.0,
+# osv-scanner's lockfile locations, pinact, and shellcheck's autofix columns)
+# live in the fork that every consumer uses as its `trunk` source. This
+# consumer enables them beside this plugin, exactly as a consumer would.
+fork_root="$test_root/fork-linters"
+initialize_repository "$fork_root"
+mkdir -p "$fork_root/.trunk"
+apply_profile baseline "$fork_root/.trunk/trunk.yaml"
+cat >>"$fork_root/.trunk/trunk.yaml" <<'LINTERS'
+
+lint:
+  enabled:
+    - dart@3.10.8
+    - gdformat@4.5.0
+    - gdlint@4.5.0
+    - ktlint@1.8.0:
+        commands: [format, lint]
+    - osv-scanner@2.4.0
     # Lint only: the clean fixture is pinned to an old release, which the
     # default upgrade command reports. This also proves the consumer-side opt-out.
-    print "    - pinact@4.0.0:"
-    print "        commands: [lint]"
-    print "    - toml-tidy@0.7.0"
-  }
-' "$repo_root/profiles/baseline/trunk.yaml" >"$standalone_root/.trunk/trunk.yaml"
+    - pinact@4.0.0:
+        commands: [lint]
+    - shellcheck@0.11.0
+    - toml-tidy@0.7.0
+LINTERS
 (
-  cd "$standalone_root"
+  cd "$fork_root"
+  trunk plugins add "$plugin_root" --id="$plugin_id" --no-progress
   trunk config print --no-progress --color=false >/dev/null
 
   mkdir -p lib
@@ -521,13 +528,12 @@ awk -v id="$plugin_id" -v path="$plugin_root" '
   cp "$repo_root/tests/fixtures/violations/action.yaml" .github/actions/fixture/action.yaml
   export PINACT_DISABLE_GH_AUTH=1
   expect_failure pinact .github/actions/fixture/action.yaml pinact/parse-error "action can't be pinned"
-  assert_generated_output_contains '/plugin/linters/pinact/pinact_run.py'
   cp "$repo_root/tests/fixtures/clean/action.yaml" .github/actions/fixture/action.yaml
   expect_success pinact .github/actions/fixture/action.yaml
   unset PINACT_DISABLE_GH_AUTH
 
   cp "$repo_root/tests/fixtures/violations/Gemfile.lock" Gemfile.lock
-  expect_failure osv-scanner Gemfile.lock osv-scanner/ "Current version is vulnerable: 2.2.6.2." Gemfile.lock
+  expect_failure osv-scanner Gemfile.lock osv-scanner/ "vulnerable: 2.2.6.2." Gemfile.lock
   cp "$repo_root/tests/fixtures/clean/Gemfile.lock" Gemfile.lock
   expect_success osv-scanner Gemfile.lock
 
@@ -536,7 +542,6 @@ awk -v id="$plugin_id" -v path="$plugin_root" '
   # than as a clean result.
   cp "$repo_root/tests/fixtures/violations/main.gd" main.gd
   expect_failure gdlint main.gd gdlint/class-variable-name
-  assert_generated_output_contains '/plugin/linters/gdtoolkit/gdlint_to_sarif.py'
   expect_format_failure gdformat main.gd
   cp "$repo_root/tests/fixtures/violations/parse-error.gd" main.gd
   expect_failure gdlint main.gd gdlint/parse-error "Unexpected token" main.gd
@@ -555,30 +560,24 @@ awk -v id="$plugin_id" -v path="$plugin_root" '
   expect_success gdlint main.gd
   expect_format_success gdformat main.gd
 
+  # ktlint's lint command reports the rules `ktlint -F` cannot fix, which its
+  # format command accepts.
   cp "$repo_root/tests/fixtures/violations/Naming.kt" Naming.kt
-  expect_failure kotlin-lint Naming.kt kotlin-lint/standard:function-naming
-  assert_generated_output_contains '/plugin/linters/kotlin-lint/sarif_guard.py'
+  expect_failure ktlint Naming.kt ktlint/standard:function-naming
   # ktlint places this parse error one line past the end of the file, which
-  # Trunk would file as an existing issue unless the guard moves it back.
+  # Trunk would file as an existing issue unless the parser moves it back.
   cp "$repo_root/tests/fixtures/violations/parse-error.kt" Naming.kt
-  expect_failure kotlin-lint Naming.kt kotlin-lint/parse-error "Not a valid Kotlin file" Naming.kt
+  expect_failure ktlint Naming.kt ktlint/parse-error "Not a valid Kotlin file" Naming.kt
   cp "$repo_root/tests/fixtures/clean/Naming.kt" Naming.kt
-  expect_success kotlin-lint Naming.kt
-)
+  expect_success ktlint Naming.kt
 
-# ktlint exits 1 with empty output when it dies before reporting, for example
-# on a JVM heap failure, which no fixture can provoke, so the guard's refusal
-# is checked against the script itself.
-for guard_input in '' 'Exception: java.lang.OutOfMemoryError' '{"version": "2.1.0"}'; do
-  if printf '%s' "$guard_input" | python3 "$repo_root/linters/kotlin-lint/sarif_guard.py" 1 >/dev/null 2>&1; then
-    printf 'kotlin-lint SARIF guard accepted output that is not a SARIF log: %s\n' "$guard_input" >&2
-    exit 1
-  fi
-done
-if ! printf '{"version": "2.1.0", "runs": []}' | python3 "$repo_root/linters/kotlin-lint/sarif_guard.py" 0 >/dev/null; then
-  printf 'kotlin-lint SARIF guard rejected an empty SARIF log\n' >&2
-  exit 1
-fi
+  # The CLI used to apply shellcheck's character columns as byte offsets, so
+  # this autofix landed inside the multi-byte character before it.
+  cp "$repo_root/tests/fixtures/violations/unicode.sh" unicode.sh
+  expect_failure shellcheck unicode.sh shellcheck/SC2086
+  expect_fix_result shellcheck unicode.sh "$repo_root/tests/fixtures/clean/unicode.sh"
+  expect_success shellcheck unicode.sh
+)
 
 for profile_name in flutter react-native next; do
   profile_root="$test_root/profile-$profile_name"
@@ -612,14 +611,12 @@ flutter_root="$test_root/profile-flutter"
   expect_format_success dart main.dart
   expect_success dart main.dart
 
-  # kotlin-lint is opt-in, and here it runs beside upstream ktlint, whose
-  # format command accepts the same file: that is the gap it closes.
-  trunk check enable kotlin-lint@1.8.0 --no-progress >/dev/null
+  # The profile enables ktlint with its default commands, so ktlint's lint
+  # command stays off: the fixture with a rule `ktlint -F` cannot fix passes
+  # both. A repository opts into lint with `commands: [format, lint]`.
   cp "$repo_root/tests/fixtures/violations/Naming.kt" Naming.kt
   expect_format_success ktlint Naming.kt
-  expect_failure kotlin-lint Naming.kt kotlin-lint/standard:function-naming
-  cp "$repo_root/tests/fixtures/clean/Naming.kt" Naming.kt
-  expect_success kotlin-lint Naming.kt
+  expect_success ktlint Naming.kt
 )
 
 next_root="$test_root/profile-next"
