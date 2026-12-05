@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The Flutter profile's prettier-plugin-markdown-dart and its dart@SYSTEM
-      # format command both run the `dart` on PATH; only the standalone scenario's
+      # format command both run the `dart` on PATH; only the fork linter scenario's
       # pinned dart linter downloads its own SDK.
       - name: Install the Dart SDK
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2

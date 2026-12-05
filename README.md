@@ -21,20 +21,37 @@ A consumer that has none of those entries inherits the contract from the plugin 
 This avoids a custom YAML-merging CLI in the initial baseline.
 
 Merge the overlay rather than copying it over the consumer's file, so the `plugins.sources` block survives.
-`python@3.14.4` is absent from the CLI's built-in runtime definitions, and a configuration naming a runtime no source defines is rejected before any linter runs.
-This plugin bundles [`runtimes/python`](./runtimes/python/plugin.yaml) so it can supply that version itself, which means a consumer may keep `trunk-io/plugins` or drop it.
 
-Dropping it is what makes the bundled linter definitions in [`linters/`](./linters) take effect.
-Trunk discovers those definitions by directory, but an external source that uses the same name wins.
-The bundled `dart` definition is identical to upstream `main` since [trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164) merged on 2026-09-09, but a consumer on `trunk-io/plugins` gets it only from an upstream release after `v1.11.0`, and as of 2026-12-01 `v1.11.0` is still the latest.
-The bundled `toml-tidy` raises `known_good_version` to `0.7.0` and lists `.toml-tidy.toml` and `toml-tidy.toml`, the standalone configuration files that release reads, in `direct_configs`; upstream still pins `0.3.1`.
-The bundled definitions also preserve `pinact` and the current `osv-scanner` download definition when a consumer drops `trunk-io/plugins`.
-The bundled [`linters/plugin.yaml`](./linters/plugin.yaml) provides the `github-actions` file type that `pinact` uses for composite actions.
-The GDScript linters `gdformat` and `gdlint` in [`linters/gdtoolkit`](./linters/gdtoolkit/plugin.yaml) have no upstream counterpart, so they take effect whether or not the consumer keeps `trunk-io/plugins`; neither is enabled by default, and a Godot repository opts in by adding `gdformat@4.5.0` and `gdlint@4.5.0` to its own `lint.enabled`.
-[`kotlin-lint`](./linters/kotlin-lint/plugin.yaml) reports every ktlint violation as SARIF, including the rules `ktlint -F` cannot fix, which the upstream `ktlint` definition accepts because it only formats; it is not enabled by the plugin or a profile, and a Kotlin repository opts in with `trunk check enable kotlin-lint@1.8.0`, keeping `ktlint` for formatting.
+## Linter Source
 
-A consumer that drops the source must write this plugin into `plugins.sources` in the same edit that pins the runtime.
-`trunk plugins add` needs a configuration it can already resolve, so it cannot bootstrap a profile whose runtime only this plugin defines.
+In that block, point the `trunk` source that `trunk init` wrote at the fork [`AndrewDongminYoo/trunk-plugins`](https://github.com/AndrewDongminYoo/trunk-plugins):
+
+```yaml
+plugins:
+  sources:
+    - id: trunk
+      ref: v1.11.0-fork.4
+      uri: https://github.com/AndrewDongminYoo/trunk-plugins
+```
+
+The fork's `master` branch is `trunk-io/plugins` `main` plus the changes this baseline needs that are not yet in an upstream release, each merged as one commit so it can be dropped once upstream ships it.
+A `v1.11.0-fork.N` tag names the latest upstream release below that `main`.
+The fork also supplies `python@3.14.4`, which every profile pins and the CLI's built-in runtime definitions do not include.
+
+This plugin defines no linters or runtimes of its own.
+A definition with a name the `trunk` source also defines merges with it key by key, so conflicting keys break the configuration and a parser path can resolve to the other source.
+
+At `v1.11.0-fork.4` the fork starts from `trunk-io/plugins` `main` at `98f3a4e`.
+Beyond `v1.11.0`, that `main` changes one linter definition, `dart` ([trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164)); its other changes are tool definitions and upstream CI.
+The fork then adds:
+
+- `dart` analyze output parsed as JSON with a decoder ([#1198](https://github.com/trunk-io/plugins/pull/1198)).
+- `gdformat` and `gdlint` for GDScript ([#1178](https://github.com/trunk-io/plugins/pull/1178)). Neither is enabled by default; a Godot repository adds `gdformat@4.5.0` and `gdlint@4.5.0` to its own `lint.enabled`.
+- A `ktlint` `lint` command that reports the rules `ktlint -F` cannot fix ([#1179](https://github.com/trunk-io/plugins/pull/1179)). A Kotlin repository opts in with `ktlint@1.8.0` and `commands: [format, lint]`.
+- `toml-tidy` 0.7.0 ([#1190](https://github.com/trunk-io/plugins/pull/1190)).
+- `osv-scanner` finding locations in `pubspec.lock` ([#1199](https://github.com/trunk-io/plugins/pull/1199)).
+- `shellcheck` autofixes that stay correct on lines with multi-byte characters ([#1206](https://github.com/trunk-io/plugins/pull/1206)).
+- A `pinact` `upgrade` command whose results are not cached, so a new upstream release surfaces without a workflow change. This change is in the fork only, with no upstream pull request yet.
 
 ## Universal Baseline
 
@@ -117,7 +134,8 @@ To evaluate a local checkout before a release, add it to an initialized test rep
 
 ```bash
 trunk init
-# Merge profiles/baseline/trunk.yaml into .trunk/trunk.yaml.
+# Merge profiles/baseline/trunk.yaml into .trunk/trunk.yaml,
+# and point the `trunk` source at the fork (see Linter Source).
 trunk plugins add <absolute-path-to-this-checkout> --id=quality-configs
 trunk config print
 ```
@@ -126,7 +144,8 @@ For published consumers, use an immutable release tag or commit SHA:
 
 ```bash
 trunk init
-# Merge exactly one profile into .trunk/trunk.yaml.
+# Merge exactly one profile into .trunk/trunk.yaml,
+# and point the `trunk` source at the fork (see Linter Source).
 trunk plugins add https://github.com/AndrewDongminYoo/quality-configs <release-tag-or-sha> --id=quality-configs
 ```
 
@@ -177,10 +196,11 @@ Roll out one repository at a time:
 
 1. Run `trunk init` if the repository is not initialized.
 2. Merge the selected profile overlay, replacing any generated Node, Python, and conflicting action entries it finds.
-3. Add the shared plugin at a tag or SHA.
-4. Run `trunk fmt --no-fix --diff=full`.
-5. Run each newly enabled linter with `trunk check --all --no-fix --filter=<linter>`.
-6. Review findings before enabling any mutating hook.
+3. Point the `trunk` source at the fork tag from [Linter Source](#linter-source).
+4. Add the shared plugin at a tag or SHA.
+5. Run `trunk fmt --no-fix --diff=full`.
+6. Run each newly enabled linter with `trunk check --all --no-fix --filter=<linter>`.
+7. Review findings before enabling any mutating hook.
 
 Work in the repository's own checkout.
 Trunk treats a linked worktree as a separate repository but writes `core.hooksPath` into the shared `.git/config`, so applying a profile from a worktree changes which hooks the primary checkout runs.
@@ -212,8 +232,8 @@ Run the isolated plugin and profile proof:
 
 The script creates repositories only under a validated temporary directory.
 It commits test fixtures so Trunk has a real Git baseline and adds this checkout as a local plugin.
-The standalone scenario removes `trunk-io/plugins` and exercises failure and success fixtures for each bundled linter.
+Each consumer uses the fork as its `trunk` source, and the fork linter scenario exercises failure and success fixtures for each linter the fork changes.
 The script removes the temporary directory on exit.
-It needs `trunk`, `git`, `ruby`, `jq`, `python3`, and `dart` on `PATH`; the Dart SDK serves the Flutter profile's `prettier-plugin-markdown-dart` and `dart@SYSTEM`, while the standalone scenario's pinned `dart` linter downloads its own.
+It needs `trunk`, `git`, `ruby`, `jq`, `python3`, and `dart` on `PATH`; the Dart SDK serves the Flutter profile's `prettier-plugin-markdown-dart` and `dart@SYSTEM`, while the fork linter scenario's pinned `dart` linter downloads its own.
 
 [`.github/workflows/ci.yaml`](./.github/workflows/ci.yaml) runs the same script in GitHub Actions, installing the Trunk CLI and a stable Dart SDK on a runner image that already provides the rest.
