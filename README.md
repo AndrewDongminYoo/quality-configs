@@ -51,7 +51,7 @@ The fork then adds:
 - `toml-tidy` 0.7.0 ([#1190](https://github.com/trunk-io/plugins/pull/1190)).
 - `osv-scanner` finding locations in `pubspec.lock` ([#1199](https://github.com/trunk-io/plugins/pull/1199)).
 - `shellcheck` autofixes that stay correct on lines with multi-byte characters ([#1206](https://github.com/trunk-io/plugins/pull/1206)).
-- A `pinact` `upgrade` command whose results are not cached, so a new upstream release surfaces without a workflow change. This change is in the fork only, with no upstream pull request yet.
+- A `pinact` `upgrade` command whose results are not cached, so a new upstream release surfaces without a workflow change ([#1207](https://github.com/trunk-io/plugins/pull/1207)).
 
 ## Universal Baseline
 
