@@ -30,7 +30,7 @@ In that block, point the `trunk` source that `trunk init` wrote at the fork [`An
 plugins:
   sources:
     - id: trunk
-      ref: v1.11.0-fork.4
+      ref: v1.11.0-fork.5
       uri: https://github.com/AndrewDongminYoo/trunk-plugins
 ```
 
@@ -41,7 +41,7 @@ The fork also supplies `python@3.14.4`, which every profile pins and the CLI's b
 This plugin defines no linters or runtimes of its own.
 A definition with a name the `trunk` source also defines merges with it key by key, so conflicting keys break the configuration and a parser path can resolve to the other source.
 
-At `v1.11.0-fork.4` the fork starts from `trunk-io/plugins` `main` at `98f3a4e`.
+At `v1.11.0-fork.5` the fork starts from `trunk-io/plugins` `main` at `98f3a4e`.
 Beyond `v1.11.0`, that `main` changes one linter definition, `dart` ([trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164)); its other changes are tool definitions and upstream CI.
 The fork then adds:
 
@@ -52,6 +52,7 @@ The fork then adds:
 - `osv-scanner` finding locations in `pubspec.lock` ([#1199](https://github.com/trunk-io/plugins/pull/1199)).
 - `shellcheck` autofixes that stay correct on lines with multi-byte characters ([#1206](https://github.com/trunk-io/plugins/pull/1206)).
 - A `pinact` `upgrade` command whose results are not cached, so a new upstream release surfaces without a workflow change ([#1207](https://github.com/trunk-io/plugins/pull/1207)).
+- A `cspell` command that fails when cspell cannot run (fork only, no upstream pull request yet). cspell exits 1 both for findings and for a startup error, and the upstream definition accepts that code, so a repository whose own Node pin is below cspell's minimum gets "No issues" for every file. With this change that repository gets a tool failure that names the unsupported Node version.
 
 ## Universal Baseline
 

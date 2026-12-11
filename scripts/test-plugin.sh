@@ -132,7 +132,7 @@ apply_profile() {
       print "plugins:"
       print "  sources:"
       print "    - id: trunk"
-      print "      ref: v1.11.0-fork.4"
+      print "      ref: v1.11.0-fork.5"
       print "      uri: https://github.com/AndrewDongminYoo/trunk-plugins"
       print ""
       inserted = 1
@@ -191,6 +191,35 @@ expect_success() {
 
   git add -- "$target_file"
   trunk check --no-fix --no-progress --cache=false --filter="$linter_id" "$target_file"
+}
+
+# A linter that cannot run must fail the check, not pass it. This requires a
+# non-zero exit, a reported tool failure, and the tool's own message, so a run
+# that only reports a lint issue does not satisfy it.
+expect_tool_failure() {
+  local linter_id=$1
+  local target_file=$2
+  local expected_message=$3
+  local output_file="$test_root/${linter_id//\//-}-tool-failure.log"
+
+  git add -- "$target_file"
+  if trunk check --no-fix --no-progress --color=false --print-failures --verbose --cache=false --filter="$linter_id" "$target_file" >"$output_file" 2>&1; then
+    cat "$output_file" >&2
+    printf 'Expected %s to fail on %s, but the check passed\n' "$linter_id" "$target_file" >&2
+    exit 1
+  fi
+
+  if ! grep -Eq '(^|[^0-9])[1-9][0-9]* failures?' "$output_file"; then
+    cat "$output_file" >&2
+    printf '%s did not report a tool failure for %s\n' "$linter_id" "$target_file" >&2
+    exit 1
+  fi
+
+  if ! grep -Fq -- "$expected_message" "$output_file"; then
+    cat "$output_file" >&2
+    printf '%s failed on %s without the expected message: %s\n' "$linter_id" "$target_file" "$expected_message" >&2
+    exit 1
+  fi
 }
 
 expect_format_failure() {
@@ -634,6 +663,25 @@ next_root="$test_root/profile-next"
   expect_format_failure prettier tailwind.jsx
   cp "$repo_root/tests/fixtures/clean/tailwind.jsx" tailwind.jsx
   expect_format_success prettier tailwind.jsx
+)
+
+# A consumer's own runtime pin overrides the plugin's, and `trunk init` against
+# trunk-io/plugins v1.11.0 writes node@22.16.0, below the minimum that cspell 10
+# accepts. cspell then stops before it reads a file and exits 1, the code it
+# also uses for findings. The fork's definition must report that as a tool
+# failure: the definition before v1.11.0-fork.5 accepted exit code 1 and
+# printed "No issues" for this misspelled file.
+low_node_root="$test_root/low-node"
+initialize_repository "$low_node_root"
+mkdir -p "$low_node_root/.trunk"
+apply_profile baseline "$low_node_root/.trunk/trunk.yaml"
+sed -i.bak -e 's/^\([[:space:]]*- node@\).*$/\122.16.0/' "$low_node_root/.trunk/trunk.yaml"
+rm "$low_node_root/.trunk/trunk.yaml.bak"
+(
+  cd "$low_node_root"
+  trunk plugins add "$plugin_root" --id="$plugin_id" --no-progress
+  cp "$repo_root/tests/fixtures/violations/cspell.md" spell.md
+  expect_tool_failure cspell spell.md "Unsupported NodeJS version (22.16.0)"
 )
 
 printf 'Plugin and profile verification passed.\n'
