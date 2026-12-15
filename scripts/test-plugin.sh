@@ -132,7 +132,7 @@ apply_profile() {
       print "plugins:"
       print "  sources:"
       print "    - id: trunk"
-      print "      ref: v1.11.0-fork.5"
+      print "      ref: v1.11.0-fork.6"
       print "      uri: https://github.com/AndrewDongminYoo/trunk-plugins"
       print ""
       inserted = 1
