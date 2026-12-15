@@ -122,7 +122,7 @@ The baseline pins GitHub Actions to commit SHAs through `pinact`, and a pin only
 The plugin enables `pinact` with `commands: [lint, upgrade]`, so `trunk check` reports each `uses:` whose upstream has a newer release, including a new major release, and offers the new pin as a fix.
 `hold_the_line` is off for `pinact`, so a new upstream release fails the next `trunk check` on that file, including the pre-push hook, until the pin moves.
 The `upgrade` command calls the GitHub API; without a token it falls back to `gh auth token` and then to unauthenticated requests.
-A consumer that wants the lint check only writes `pinact@4.0.0` with `commands: [lint]` in its own `.trunk/trunk.yaml`, which overrides the plugin's command list.
+A consumer that wants the lint check only writes `pinact@5.0.2` with `commands: [lint]` in its own `.trunk/trunk.yaml`, which overrides the plugin's command list.
 The `pinact-outdated` plugin reports notifications and does not open pull requests.
 This repository separately uses Dependabot for weekly grouped minor and patch GitHub Actions updates, with major updates kept separate and at most three open version-update pull requests.
 This grouped policy was authorized on 2026-10-22 to reduce the volume of individual action-update pull requests.

@@ -79,7 +79,7 @@ assert_resolved_baseline() {
       git-diff-check
       markdownlint@0.49.1
       osv-scanner@2.4.0
-      pinact@4.0.0
+      pinact@5.0.2
       prettier@3.9.6
       trufflehog@3.96.0
       yamllint@1.38.0
@@ -524,7 +524,7 @@ lint:
     - osv-scanner@2.4.0
     # Lint only: the clean fixture is pinned to an old release, which the
     # default upgrade command reports. This also proves the consumer-side opt-out.
-    - pinact@4.0.0:
+    - pinact@5.0.2:
         commands: [lint]
     - shellcheck@0.11.0
     - toml-tidy@0.7.0

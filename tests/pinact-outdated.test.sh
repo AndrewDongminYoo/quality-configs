@@ -96,7 +96,7 @@ case "${PINACT_STUB_MODE:-bump}" in
       >.github/workflows/series.yml
     ;;
   quoted)
-    # pinact 4.0.0 keeps the quotes of a quoted `uses:` value when it pins it.
+    # pinact 4.0.0 and 5.0.2 keep the quotes of a quoted `uses:` value when it pins it.
     printf '%s\n' "steps:" \
       "  - uses: \"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\" # v7.0.1" \
       "  - uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # v7.0.1" \
