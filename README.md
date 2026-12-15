@@ -30,7 +30,7 @@ In that block, point the `trunk` source that `trunk init` wrote at the fork [`An
 plugins:
   sources:
     - id: trunk
-      ref: v1.11.0-fork.5
+      ref: v1.11.0-fork.6
       uri: https://github.com/AndrewDongminYoo/trunk-plugins
 ```
 
@@ -41,8 +41,15 @@ The fork also supplies `python@3.14.4`, which every profile pins and the CLI's b
 This plugin defines no linters or runtimes of its own.
 A definition with a name the `trunk` source also defines merges with it key by key, so conflicting keys break the configuration and a parser path can resolve to the other source.
 
-At `v1.11.0-fork.5` the fork starts from `trunk-io/plugins` `main` at `98f3a4e`.
-Beyond `v1.11.0`, that `main` changes one linter definition, `dart` ([trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164)); its other changes are tool definitions and upstream CI.
+At `v1.11.0-fork.6` the fork starts from `trunk-io/plugins` `main` at `783646c`.
+Beyond `v1.11.0`, that `main` includes these linter changes:
+
+- `dart` analyze output parsed as JSON and batched from the project root ([trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164)).
+- `shellcheck` autofixes that stay correct on lines with multi-byte characters ([#1206](https://github.com/trunk-io/plugins/pull/1206)).
+- `pinact` 5 support: the runner passes long flags with two dashes, which pinact 4 also accepts ([#1180](https://github.com/trunk-io/plugins/pull/1180)).
+- A `pinact` `upgrade` command whose results are not cached, so a new upstream release surfaces without a workflow change ([#1207](https://github.com/trunk-io/plugins/pull/1207)).
+
+Its other changes are other linters, tool definitions, and upstream CI.
 The fork then adds:
 
 - `dart` analyze output parsed as JSON with a decoder ([#1198](https://github.com/trunk-io/plugins/pull/1198)).
@@ -50,8 +57,6 @@ The fork then adds:
 - A `ktlint` `lint` command that reports the rules `ktlint -F` cannot fix ([#1179](https://github.com/trunk-io/plugins/pull/1179)). A Kotlin repository opts in with `ktlint@1.8.0` and `commands: [format, lint]`. This plugin no longer defines `kotlin-lint`, so a repository that enabled it replaces that entry with this one in the same edit that moves the refs.
 - `toml-tidy` 0.7.0 ([#1190](https://github.com/trunk-io/plugins/pull/1190)).
 - `osv-scanner` finding locations in `pubspec.lock` ([#1199](https://github.com/trunk-io/plugins/pull/1199)).
-- `shellcheck` autofixes that stay correct on lines with multi-byte characters ([#1206](https://github.com/trunk-io/plugins/pull/1206)).
-- A `pinact` `upgrade` command whose results are not cached, so a new upstream release surfaces without a workflow change ([#1207](https://github.com/trunk-io/plugins/pull/1207)).
 - A `cspell` command that fails when cspell cannot run (fork only, no upstream pull request yet). cspell exits 1 both for findings and for a startup error, and the upstream definition accepts that code, so a repository whose own Node pin is below cspell's minimum gets "No issues" for every file. With this change that repository gets a tool failure that names the unsupported Node version.
 
 ## Universal Baseline
@@ -117,7 +122,7 @@ The baseline pins GitHub Actions to commit SHAs through `pinact`, and a pin only
 The plugin enables `pinact` with `commands: [lint, upgrade]`, so `trunk check` reports each `uses:` whose upstream has a newer release, including a new major release, and offers the new pin as a fix.
 `hold_the_line` is off for `pinact`, so a new upstream release fails the next `trunk check` on that file, including the pre-push hook, until the pin moves.
 The `upgrade` command calls the GitHub API; without a token it falls back to `gh auth token` and then to unauthenticated requests.
-A consumer that wants the lint check only writes `pinact@4.0.0` with `commands: [lint]` in its own `.trunk/trunk.yaml`, which overrides the plugin's command list.
+A consumer that wants the lint check only writes `pinact@5.0.2` with `commands: [lint]` in its own `.trunk/trunk.yaml`, which overrides the plugin's command list.
 The `pinact-outdated` plugin reports notifications and does not open pull requests.
 This repository separately uses Dependabot for weekly grouped minor and patch GitHub Actions updates, with major updates kept separate and at most three open version-update pull requests.
 This grouped policy was authorized on 2026-10-22 to reduce the volume of individual action-update pull requests.

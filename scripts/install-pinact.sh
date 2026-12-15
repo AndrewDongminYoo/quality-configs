@@ -10,10 +10,10 @@
 
 set -euo pipefail
 
-version=4.0.0
+version=5.0.2
 declare -A checksums=(
-  [amd64]=cc220902615325b10bd3bc52ed3de27488f79adaec52adcd12bd2194c2d2c592
-  [arm64]=c5d8ef4b253a749b754ad04f484d93c78fade5470bb549d58df6a8aeca9b18bf
+  [amd64]=7f003d8f51e984c2264d2009d430e3e0e87ae404a0e2dc2a9a277b0f731bf5b7
+  [arm64]=326e27f5b3b5fca21e6a169b2785ba2023df3dd9ee82dd0f4e438cb1220b68d7
 )
 
 case "$(uname -m)" in
