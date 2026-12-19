@@ -30,33 +30,25 @@ In that block, point the `trunk` source that `trunk init` wrote at the fork [`An
 plugins:
   sources:
     - id: trunk
-      ref: v1.11.0-fork.6
+      ref: v1.12.0-fork.1
       uri: https://github.com/AndrewDongminYoo/trunk-plugins
 ```
 
 The fork's `master` branch is `trunk-io/plugins` `main` plus the changes this baseline needs that are not yet in an upstream release, each merged as one commit so it can be dropped once upstream ships it.
-A `v1.11.0-fork.N` tag names the latest upstream release below that `main`.
+A `vX.Y.Z-fork.N` tag names the latest upstream release below that `main`.
 The fork also supplies `python@3.14.4`, which every profile pins and the CLI's built-in runtime definitions do not include.
 
 This plugin defines no linters or runtimes of its own.
 A definition with a name the `trunk` source also defines merges with it key by key, so conflicting keys break the configuration and a parser path can resolve to the other source.
 
-At `v1.11.0-fork.6` the fork starts from `trunk-io/plugins` `main` at `783646c`.
-Beyond `v1.11.0`, that `main` includes these linter changes:
+At `v1.12.0-fork.1` the fork starts from the upstream release `v1.12.0` (`313d5a1`), which requires Trunk CLI 1.30.0-beta.0 or newer.
+That release downloads `actionlint` from [`kjanat/actionlint`](https://github.com/kjanat/actionlint), a maintained fork, instead of `rhysd/actionlint` ([trunk-io/plugins#1181](https://github.com/trunk-io/plugins/pull/1181)).
+The new location has no 1.7.x release, so a repository with its own `actionlint@1.7.x` entry changes it to `actionlint@1.17.0` in the same edit that moves the refs.
 
-- `dart` analyze output parsed as JSON and batched from the project root ([trunk-io/plugins#1164](https://github.com/trunk-io/plugins/pull/1164)).
-- `shellcheck` autofixes that stay correct on lines with multi-byte characters ([#1206](https://github.com/trunk-io/plugins/pull/1206)).
-- `pinact` 5 support: the runner passes long flags with two dashes, which pinact 4 also accepts ([#1180](https://github.com/trunk-io/plugins/pull/1180)).
-- A `pinact` `upgrade` command whose results are not cached, so a new upstream release surfaces without a workflow change ([#1207](https://github.com/trunk-io/plugins/pull/1207)).
-
-Its other changes are other linters, tool definitions, and upstream CI.
 The fork then adds:
 
-- `dart` analyze output parsed as JSON with a decoder ([#1198](https://github.com/trunk-io/plugins/pull/1198)).
-- `gdformat` and `gdlint` for GDScript ([#1178](https://github.com/trunk-io/plugins/pull/1178)). Neither is enabled by default; a Godot repository adds `gdformat@4.5.0` and `gdlint@4.5.0` to its own `lint.enabled`.
+- `gdformat` and `gdlint` for GDScript ([trunk-io/plugins#1178](https://github.com/trunk-io/plugins/pull/1178)). Neither is enabled by default; a Godot repository adds `gdformat@4.5.0` and `gdlint@4.5.0` to its own `lint.enabled`.
 - A `ktlint` `lint` command that reports the rules `ktlint -F` cannot fix ([#1179](https://github.com/trunk-io/plugins/pull/1179)). A Kotlin repository opts in with `ktlint@1.8.0` and `commands: [format, lint]`. This plugin no longer defines `kotlin-lint`, so a repository that enabled it replaces that entry with this one in the same edit that moves the refs.
-- `toml-tidy` 0.7.0 ([#1190](https://github.com/trunk-io/plugins/pull/1190)).
-- `osv-scanner` finding locations in `pubspec.lock` ([#1199](https://github.com/trunk-io/plugins/pull/1199)).
 - A `cspell` command that fails when cspell cannot run (fork only, no upstream pull request yet). cspell exits 1 both for findings and for a startup error, and the upstream definition accepts that code, so a repository whose own Node pin is below cspell's minimum gets "No issues" for every file. With this change that repository gets a tool failure that names the unsupported Node version.
 
 ## Universal Baseline

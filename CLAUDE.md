@@ -36,7 +36,7 @@ The `trunk` source `ref` that `scripts/test-plugin.sh` writes into each consumer
 
 ## Linter Definitions Live in the Fork
 
-Consumers use the fork `AndrewDongminYoo/trunk-plugins` as their `trunk` source, at a `v1.11.0-fork.N` tag on its `master` branch: `trunk-io/plugins` `main` plus the unreleased upstream pull requests this baseline needs.
+Consumers use the fork `AndrewDongminYoo/trunk-plugins` as their `trunk` source, at a `vX.Y.Z-fork.N` tag on its `master` branch: `trunk-io/plugins` `main` plus the unreleased upstream pull requests this baseline needs.
 This repository defines no linters or runtimes.
 A definition here with a name the `trunk` source also defines merges with it key by key: conflicting keys can break `trunk config print` for every consumer, and a `${plugin}` parser path can resolve to the other source's root.
 A change to a linter definition goes to the fork, as a branch merged into `master` with `--no-ff`, followed by a new tag and the `ref` change above.
