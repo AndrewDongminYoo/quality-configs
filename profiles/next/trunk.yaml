@@ -1,6 +1,6 @@
 version: 0.1
 cli:
-  version: 1.29.0
+  version: 1.31.0
 
 runtimes:
   enabled:
