@@ -8,7 +8,7 @@ runtimes:
 
 lint:
   enabled:
-    - actionlint@1.7.12
+    - actionlint@1.17.0
     - checkov@3.3.16
     - cspell@10.2.0
     - git-diff-check

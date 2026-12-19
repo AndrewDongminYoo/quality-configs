@@ -73,7 +73,7 @@ assert_resolved_baseline() {
     data = YAML.safe_load(raw[yaml_start..], aliases: true)
     abort "resolved config was not a mapping" unless data.is_a?(Hash)
     expected_linters = %w[
-      actionlint@1.7.12
+      actionlint@1.17.0
       checkov@3.3.16
       cspell@10.2.0
       git-diff-check
@@ -132,7 +132,7 @@ apply_profile() {
       print "plugins:"
       print "  sources:"
       print "    - id: trunk"
-      print "      ref: v1.11.0-fork.6"
+      print "      ref: v1.12.0-fork.1"
       print "      uri: https://github.com/AndrewDongminYoo/trunk-plugins"
       print ""
       inserted = 1
