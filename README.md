@@ -30,7 +30,7 @@ In that block, point the `trunk` source that `trunk init` wrote at the fork [`An
 plugins:
   sources:
     - id: trunk
-      ref: v1.12.0-fork.1
+      ref: v1.12.0-fork.2
       uri: https://github.com/AndrewDongminYoo/trunk-plugins
 ```
 
@@ -41,7 +41,7 @@ The fork also supplies `python@3.14.4`, which every profile pins and the CLI's b
 This plugin defines no linters or runtimes of its own.
 A definition with a name the `trunk` source also defines merges with it key by key, so conflicting keys break the configuration and a parser path can resolve to the other source.
 
-At `v1.12.0-fork.1` the fork starts from the upstream release `v1.12.0` (`313d5a1`), which requires Trunk CLI 1.30.0-beta.0 or newer.
+At `v1.12.0-fork.2` the fork starts from the upstream release `v1.12.0` (`313d5a1`), which requires Trunk CLI 1.30.0-beta.0 or newer.
 That release downloads `actionlint` from [`kjanat/actionlint`](https://github.com/kjanat/actionlint), a maintained fork, instead of `rhysd/actionlint` ([trunk-io/plugins#1181](https://github.com/trunk-io/plugins/pull/1181)).
 The new location has no 1.7.x release, so a repository with its own `actionlint@1.7.x` entry changes it to `actionlint@1.17.0` in the same edit that moves the refs.
 
@@ -49,7 +49,11 @@ The fork then adds:
 
 - `gdformat` and `gdlint` for GDScript ([trunk-io/plugins#1178](https://github.com/trunk-io/plugins/pull/1178)). Neither is enabled by default; a Godot repository adds `gdformat@4.5.0` and `gdlint@4.5.0` to its own `lint.enabled`.
 - A `ktlint` `lint` command that reports the rules `ktlint -F` cannot fix ([#1179](https://github.com/trunk-io/plugins/pull/1179)). A Kotlin repository opts in with `ktlint@1.8.0` and `commands: [format, lint]`. This plugin no longer defines `kotlin-lint`, so a repository that enabled it replaces that entry with this one in the same edit that moves the refs.
-- A `cspell` command that fails when cspell cannot run (fork only, no upstream pull request yet). cspell exits 1 both for findings and for a startup error, and the upstream definition accepts that code, so a repository whose own Node pin is below cspell's minimum gets "No issues" for every file. With this change that repository gets a tool failure that names the unsupported Node version.
+
+The fork no longer changes `cspell`.
+From `v1.11.0-fork.5` to `v1.12.0-fork.1` it made a cspell startup error a tool failure, but cspell 10 uses the same exit code when a dictionary file is missing.
+A branch that added a dictionary file therefore failed, because Trunk also checks the base commit, which does not have that file.
+The upstream definition reports "No issues" when cspell cannot start, so keep the consumer's Node pin at 22.18.0 or newer, the minimum of cspell 10.
 
 ## Universal Baseline
 
